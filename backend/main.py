@@ -25,6 +25,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.get("/")
+async def root():
+    return {"status": "ok", "message": "Taskify PDF AI Platform API is running"}
+
 # In-memory storage for analysis results
 analysis_store = {}
 
