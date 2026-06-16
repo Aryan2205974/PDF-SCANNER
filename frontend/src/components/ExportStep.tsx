@@ -12,23 +12,27 @@ export const ExportStep: React.FC<ExportStepProps> = ({ documentId, fileName }) 
   const handleDownload = async (type: string, endpoint: string) => {
     setDownloadingCard(type);
     try {
-      const response = await fetch(`http://localhost:8000/api/export/${endpoint}/${documentId}`);
+
+      const API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+        ? "http://localhost:8000"
+        : "https://pdf-scanner-1-wuzk.onrender.com";
+      const response = await fetch(`${API_URL}/api/export/${endpoint}/${documentId}`);
       if (!response.ok) {
         throw new Error("Download failed");
       }
-      
+
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      
+
       // Determine file extension
       let ext = 'json';
       if (type === 'MD') ext = 'md';
       else if (type === 'CSV') ext = 'csv';
       else if (type === 'DOCX') ext = 'docx';
       else if (type === 'PDF') ext = 'pdf';
-      
+
       const baseName = fileName.substring(0, fileName.lastIndexOf('.')) || fileName;
       a.download = `${baseName}_export.${ext}`;
       document.body.appendChild(a);
@@ -122,9 +126,8 @@ export const ExportStep: React.FC<ExportStepProps> = ({ documentId, fileName }) 
             <div
               key={opt.type}
               onClick={() => !isLoading && handleDownload(opt.type, opt.endpoint)}
-              className={`flex flex-col space-y-4 p-5 rounded-2xl border bg-white/[0.01] hover:bg-white/[0.02] cursor-pointer transition-all duration-300 transform hover:-translate-y-0.5 select-none ${
-                isLoading ? 'border-indigo-500/30 opacity-70' : 'border-darkBorder hover:border-indigo-500/30'
-              }`}
+              className={`flex flex-col space-y-4 p-5 rounded-2xl border bg-white/[0.01] hover:bg-white/[0.02] cursor-pointer transition-all duration-300 transform hover:-translate-y-0.5 select-none ${isLoading ? 'border-indigo-500/30 opacity-70' : 'border-darkBorder hover:border-indigo-500/30'
+                }`}
             >
               <div className="flex items-center justify-between">
                 <div className={`w-10 h-10 rounded-xl ${opt.bg} border ${opt.border} flex items-center justify-center ${opt.color}`}>

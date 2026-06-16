@@ -27,6 +27,8 @@ interface ReadinessStepProps {
     missingInputs: Array<{ type: string; text: string }>;
     tasks: Array<{ task: string; priority: string; dueDate: string | null; topic: string; confidence: number; sourceText: string }>;
     topics: Array<{ title: string; description: string; confidence: number }>;
+    documentMetadata?: Record<string, string> | null;
+    sections?: Array<{ title: string; description: string; items: string[] }>;
   };
 }
 
@@ -75,10 +77,52 @@ const GstinRow: React.FC<{ item: GstinItem; showExtra: boolean }> = ({ item, sho
   );
 };
 
+const SectionAccordion: React.FC<{
+  section: { title: string; description: string; items: string[] };
+  isOpen: boolean;
+  onToggle: () => void;
+}> = ({ section, isOpen, onToggle }) => {
+  return (
+    <div className="glass-panel rounded-xl border border-darkBorder overflow-hidden transition-all duration-300">
+      <button
+        onClick={onToggle}
+        className="w-full flex items-center justify-between p-4 bg-white/[0.01] hover:bg-white/[0.02] transition-colors text-left"
+      >
+        <div className="flex flex-col min-w-0 pr-4">
+          <span className="text-xs font-bold text-slate-200 truncate">{section.title}</span>
+          {section.description && (
+            <span className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">{section.description}</span>
+          )}
+        </div>
+        <div className="text-slate-400 shrink-0">
+          {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </div>
+      </button>
+
+      {isOpen && (
+        <div className="p-4 border-t border-darkBorder/40 bg-white/[0.005] flex flex-col space-y-2.5">
+          {section.description && (
+            <p className="text-xs text-slate-400 leading-relaxed font-sans">{section.description}</p>
+          )}
+          <div className="flex flex-col space-y-2">
+            {section.items.map((item, idx) => (
+              <div key={idx} className="flex items-start space-x-2 text-xs leading-relaxed text-slate-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0" />
+                <span>{item}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const ReadinessStep: React.FC<ReadinessStepProps> = ({ fileName, category, analysis }) => {
   const [activeTab, setActiveTab] = useState<"bi" | "tasks">("bi");
   const [complianceItems, setComplianceItems] = useState(analysis.complianceChecklist || []);
   const [expandedTask, setExpandedTask] = useState<number | null>(null);
+  const [openSectionIdx, setOpenSectionIdx] = useState<number | null>(0);
 
   const toggleComplianceItem = (index: number) => {
     const updated = [...complianceItems];
@@ -130,6 +174,24 @@ export const ReadinessStep: React.FC<ReadinessStepProps> = ({ fileName, category
           </div>
         </div>
 
+        {/* Key Document Properties Grid */}
+        {analysis.documentMetadata && Object.keys(analysis.documentMetadata).length > 0 && (
+          <div className="glass-panel rounded-2xl p-6 border border-darkBorder flex flex-col space-y-4">
+            <div>
+              <h3 className="text-base font-semibold text-slate-200">Key Document Properties</h3>
+              <p className="text-xs text-slate-500 mt-0.5">Extracted core properties and parameters from the text layer</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {Object.entries(analysis.documentMetadata).map(([key, val]) => (
+                <div key={key} className="bg-white/[0.01] border border-darkBorder/40 rounded-xl p-3.5 flex flex-col space-y-1 hover:border-indigo-500/20 transition-colors">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{key}</span>
+                  <span className="text-xs font-semibold text-slate-200 leading-relaxed break-words">{val}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Tabs switcher */}
         <div className="flex flex-col space-y-4">
           <div className="border-b border-darkBorder flex space-x-6">
@@ -139,7 +201,7 @@ export const ReadinessStep: React.FC<ReadinessStepProps> = ({ fileName, category
                 activeTab === "bi" ? 'text-indigo-400' : 'text-slate-500 hover:text-slate-300'
               }`}
             >
-              Tender Business Intelligence
+              {analysis.gstList && analysis.gstList.length > 0 ? "GST Intelligence" : "Document Intelligence"}
               {activeTab === "bi" && (
                 <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-500" />
               )}
@@ -243,6 +305,29 @@ export const ReadinessStep: React.FC<ReadinessStepProps> = ({ fileName, category
                   </div>
                 );
               })()}
+
+              {/* Dynamic Document Sections Accordion */}
+              {analysis.sections && analysis.sections.length > 0 && (
+                <div className="glass-panel rounded-2xl p-6 border border-darkBorder flex flex-col space-y-4">
+                  <div>
+                    <h4 className="text-sm font-semibold text-slate-200 flex items-center space-x-2">
+                      <FileText className="w-4 h-4 text-indigo-400" />
+                      <span>Document Key Sections & Specifications</span>
+                    </h4>
+                    <p className="text-[10px] text-slate-500 mt-0.5">Detailed content modules parsed from document sections</p>
+                  </div>
+                  <div className="flex flex-col space-y-3">
+                    {analysis.sections.map((sec, idx) => (
+                      <SectionAccordion
+                        key={idx}
+                        section={sec}
+                        isOpen={openSectionIdx === idx}
+                        onToggle={() => setOpenSectionIdx(openSectionIdx === idx ? null : idx)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

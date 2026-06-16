@@ -15,7 +15,7 @@ export const UploadStep: React.FC<UploadStepProps> = ({ onAnalysisSuccess }) => 
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [analyzeStep, setAnalyzeStep] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -40,7 +40,7 @@ export const UploadStep: React.FC<UploadStepProps> = ({ onAnalysisSuccess }) => 
     setErrorMsg(null);
     const validExtensions = ['.pdf', '.docx'];
     const extension = selectedFile.name.substring(selectedFile.name.lastIndexOf('.')).toLowerCase();
-    
+
     if (!validExtensions.includes(extension)) {
       setErrorMsg("Invalid file type. Only PDF and DOCX files are supported.");
       return;
@@ -74,7 +74,7 @@ export const UploadStep: React.FC<UploadStepProps> = ({ onAnalysisSuccess }) => 
 
     let currentStage = 0;
     setAnalyzeStep(stages[0]);
-    
+
     const interval = setInterval(() => {
       if (currentStage < stages.length - 1) {
         currentStage++;
@@ -96,8 +96,10 @@ export const UploadStep: React.FC<UploadStepProps> = ({ onAnalysisSuccess }) => 
       if (providerMode === "Google Gemini API (Free Tier)" && !apiKey) {
         throw new Error("Please enter your Google Gemini API Key.");
       }
-
-      const response = await fetch("http://localhost:8000/api/analyze", {
+      const API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+        ? "http://localhost:8000"
+        : "https://pdf-scanner-1-wuzk.onrender.com";
+      const response = await fetch(`${API_URL}/api/analyze`, {
         method: "POST",
         body: formData,
       });
@@ -131,11 +133,10 @@ export const UploadStep: React.FC<UploadStepProps> = ({ onAnalysisSuccess }) => 
           onDragOver={handleDragOver}
           onDrop={handleDrop}
           onClick={triggerFileSelect}
-          className={`border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer transition-all duration-300 ${
-            file
+          className={`border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer transition-all duration-300 ${file
               ? 'border-indigo-500/60 bg-indigo-500/5'
               : 'border-darkBorder hover:border-indigo-500/40 hover:bg-white/[0.01]'
-          }`}
+            }`}
         >
           <input
             type="file"
@@ -285,11 +286,10 @@ export const UploadStep: React.FC<UploadStepProps> = ({ onAnalysisSuccess }) => 
         <button
           onClick={handleAnalyze}
           disabled={!file || isAnalyzing}
-          className={`w-full py-3 rounded-xl flex items-center justify-center space-x-2 font-medium text-sm transition-all duration-300 active-glow ${
-            !file || isAnalyzing
+          className={`w-full py-3 rounded-xl flex items-center justify-center space-x-2 font-medium text-sm transition-all duration-300 active-glow ${!file || isAnalyzing
               ? 'bg-indigo-600/30 text-indigo-400/50 cursor-not-allowed border border-indigo-500/10'
               : 'bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-500/30'
-          }`}
+            }`}
         >
           {isAnalyzing ? (
             <>

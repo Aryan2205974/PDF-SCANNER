@@ -100,13 +100,55 @@ def generate_docx(data: dict) -> io.BytesIO:
         set_cell_margins(row.cells[0], top=120, bottom=120, left=180, right=180)
         set_cell_margins(row.cells[1], top=120, bottom=120, left=180, right=180)
     
+    # Section: Key Document Properties (Dynamic Metadata)
+    doc_metadata = data.get("documentMetadata", {})
+    if doc_metadata:
+        h2_meta = doc.add_heading("Key Document Properties", level=2)
+        h2_meta.paragraph_format.space_before = Pt(20)
+        h2_meta.paragraph_format.space_after = Pt(6)
+        
+        meta_table = doc.add_table(rows=0, cols=2)
+        meta_table.style = 'Light Shading Accent 1'
+        
+        for key, val in doc_metadata.items():
+            row = meta_table.add_row()
+            row.cells[0].text = str(key)
+            row.cells[1].text = str(val)
+            set_cell_margins(row.cells[0], top=120, bottom=120, left=180, right=180)
+            set_cell_margins(row.cells[1], top=120, bottom=120, left=180, right=180)
+
+    # Section: Detailed Document Sections (Dynamic Sections)
+    sections = data.get("sections", [])
+    if sections:
+        h2_sections = doc.add_heading("Detailed Document Sections", level=2)
+        h2_sections.paragraph_format.space_before = Pt(20)
+        h2_sections.paragraph_format.space_after = Pt(6)
+        
+        for sec in sections:
+            title = sec.get("title", "Section")
+            desc = sec.get("description", "")
+            items = sec.get("items", [])
+            
+            h3_sec = doc.add_heading(title, level=3)
+            h3_sec.paragraph_format.space_before = Pt(10)
+            h3_sec.paragraph_format.space_after = Pt(4)
+            
+            if desc:
+                p_desc = doc.add_paragraph(desc)
+                p_desc.paragraph_format.space_after = Pt(4)
+                
+            for item in items:
+                p_item = doc.add_paragraph(style='List Bullet')
+                p_item.add_run(item)
+                p_item.paragraph_format.space_after = Pt(2)
+
     # Section: State-wise GST Registration Details
-    h2_gst = doc.add_heading("State-wise GST Registration Details", level=2)
-    h2_gst.paragraph_format.space_before = Pt(20)
-    h2_gst.paragraph_format.space_after = Pt(6)
-    
     gst_list = data.get("gstList", [])
     if gst_list:
+        h2_gst = doc.add_heading("State-wise GST Registration Details", level=2)
+        h2_gst.paragraph_format.space_before = Pt(20)
+        h2_gst.paragraph_format.space_after = Pt(6)
+        
         # Check if any registration item contains extended details
         has_extra = any(
             (item.get("arn") and item.get("arn") != "Not specified" and item.get("arn") != "Not found") or
@@ -170,8 +212,6 @@ def generate_docx(data: dict) -> io.BytesIO:
                 
                 for cell in row_cells:
                     set_cell_margins(cell, top=120, bottom=120, left=180, right=180)
-    else:
-        doc.add_paragraph("No state-wise GST details extracted.")
     
     # Section: Compliance Checklist
     h2_check = doc.add_heading("Compliance Verification Checklist", level=2)
@@ -350,10 +390,45 @@ def generate_pdf(data: dict) -> io.BytesIO:
     story.append(meta_table)
     story.append(Spacer(1, 10))
     
+    # Section: Key Document Properties (Dynamic Metadata)
+    doc_metadata = data.get("documentMetadata", {})
+    if doc_metadata:
+        story.append(Paragraph("Key Document Properties", h2_style))
+        pdf_meta_data = []
+        for key, val in doc_metadata.items():
+            pdf_meta_data.append([
+                Paragraph(str(key), meta_label_style),
+                Paragraph(str(val), meta_val_style)
+            ])
+        meta_table = Table(pdf_meta_data, colWidths=[200, 304])
+        meta_table.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (-1,-1), slate_100),
+            ('GRID', (0,0), (-1,-1), 0.5, colors.lightgrey),
+            ('TOPPADDING', (0,0), (-1,-1), 6),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+            ('LEFTPADDING', (0,0), (-1,-1), 10),
+            ('RIGHTPADDING', (0,0), (-1,-1), 10),
+        ]))
+        story.append(meta_table)
+        story.append(Spacer(1, 10))
+
+    # Section: Detailed Document Sections (Dynamic Sections)
+    sections = data.get("sections", [])
+    if sections:
+        story.append(Paragraph("Detailed Document Sections", h2_style))
+        for sec in sections:
+            story.append(Paragraph(f"<b>{sec.get('title', 'Section')}</b>", meta_label_style))
+            if sec.get("description"):
+                story.append(Paragraph(sec.get("description"), body_style))
+            
+            for item in sec.get("items", []):
+                story.append(Paragraph(f"• {item}", body_style))
+            story.append(Spacer(1, 8))
+
     # Section: State-wise GST Details
-    story.append(Paragraph("State-wise GST Registration Details", h2_style))
     gst_list = data.get("gstList", [])
     if gst_list:
+        story.append(Paragraph("State-wise GST Registration Details", h2_style))
         # Check if any registration item contains extended details
         has_extra = any(
             (item.get("arn") and item.get("arn") != "Not specified" and item.get("arn") != "Not found") or
@@ -535,9 +610,30 @@ def generate_md(data: dict) -> str:
     md.append(f"**AI Readiness Score:** {data.get('readinessScore', 0)}% Maturity")
     md.append(f"**Extraction Confidence:** {data.get('confidenceScore', 'High AI Confidence')} ({data.get('confidencePercent', 0)}%)\n")
     
-    md.append(f"## State-wise GST Registration Details")
+    # Section: Key Document Properties (Dynamic Metadata)
+    doc_metadata = data.get("documentMetadata", {})
+    if doc_metadata:
+        md.append("## Key Document Properties")
+        for key, val in doc_metadata.items():
+            md.append(f"- **{key}:** {val}")
+        md.append("")
+
+    # Section: Detailed Document Sections (Dynamic Sections)
+    sections = data.get("sections", [])
+    if sections:
+        md.append("## Detailed Document Sections")
+        for sec in sections:
+            md.append(f"### {sec.get('title', 'Section')}")
+            if sec.get("description"):
+                md.append(sec.get("description"))
+            for item in sec.get("items", []):
+                md.append(f"- {item}")
+            md.append("")
+
+    # Section: State-wise GST Registration Details
     gst_list = data.get("gstList", [])
     if gst_list:
+        md.append("## State-wise GST Registration Details")
         has_extra = any(
             (item.get("arn") and item.get("arn") != "Not specified" and item.get("arn") != "Not found") or
             (item.get("pan") and item.get("pan") != "Not specified" and item.get("pan") != "Not found") or
@@ -558,9 +654,7 @@ def generate_md(data: dict) -> str:
             md.append("|---|---|---|")
             for idx, item in enumerate(gst_list, 1):
                 md.append(f"| {idx} | {item.get('state', '')} | {item.get('gstin', '')} |")
-    else:
-        md.append("No state-wise GST details extracted.")
-    md.append("")
+        md.append("")
     
     md.append(f"## Executive Summary")
     md.append(data.get("summary", "No summary available.") + "\n")

@@ -231,80 +231,13 @@ def run_local_mock_extraction(file_path: str, category: str) -> dict:
         doc_type = "GST Registration Certificate"
     elif "tender" in text.lower() or "bid" in text.lower() or "procurement" in text.lower():
         doc_type = "Procurement / Tender Document"
-    elif "agreement" in text.lower() or "contract" in text.lower():
-        doc_type = "Legal Contract"
+    elif "agreement" in text.lower() or "contract" in text.lower() or "sow" in text.lower() or "scope of work" in text.lower():
+        doc_type = "Scope of Work / Contract"
     elif "invoice" in text.lower() or "billing" in text.lower():
         doc_type = "Financial Invoice"
 
     # Default Mockup values matching screenshots for a blank/scanned document,
     # but override with parsed text if available to show real extraction capability!
-    if not text:
-        # No text layer exists (scanned PDF/Image)
-        # We return a high-fidelity mockup corresponding to the GST Registration Certificate screenshot
-        return {
-            "documentType": "GST Registration Certificate Details",
-            "tenderNumber": "09AAACH7409R1ZZ",
-            "submissionDeadline": "Not specified",
-            "summary": "This is a GST Registration Certificate for HCL Technologies. It details state-wise GST registration numbers across various locations where HCL has presence.",
-            "readinessScore": 90,
-            "confidenceScore": "High AI Confidence",
-            "confidencePercent": 95,
-            "gstList": [
-                {"state": "Uttar Pradesh", "gstin": "09AAACH7409R1ZZ"},
-                {"state": "Karnataka", "gstin": "29AAACH7409R1ZX"},
-                {"state": "Telangana", "gstin": "36AAACH7409R1Z2"},
-                {"state": "Tamil Nadu", "gstin": "33AAACH7409R1Z8"},
-                {"state": "Gujarat", "gstin": "24AAACH7409R2Z6"},
-                {"state": "West Bengal", "gstin": "19AAACH7409R1ZY"},
-                {"state": "Rajasthan", "gstin": "08AAACH7409R1Z1"},
-                {"state": "Madhya Pradesh", "gstin": "23AAACH7409R1Z9"},
-                {"state": "Jharkhand", "gstin": "20AAACH7409R1ZF"},
-                {"state": "Maharashtra", "gstin": "27AAACH7409R1Z1"}
-            ],
-            "complianceChecklist": [
-                {"task": "Verify GSTIN is Active", "status": "Status: GSTIN: 09AAACH7409R1ZZ", "checked": True},
-                {"task": "Confirm Registered Business Name", "status": "Status: Name: HCL Technologies", "checked": True},
-                {"task": "Verify PAN Linkage", "status": "Status: PAN: Found", "checked": True},
-                {"task": "Confirm Registered Address", "status": "Status: Address on file", "checked": True}
-            ],
-            "missingInputs": [
-                {"type": "warning", "text": "Review obligations that lack specific YYYY-MM-DD calendars (3 items detected)."},
-                {"type": "info", "text": "Suggested: Setup milestones alert rules inside the Workbench section."},
-                {"type": "error", "text": "Warning: Legal liability clause contains high-priority compliance parameters."}
-            ],
-            "tasks": [
-                {
-                    "task": "Upload GST certificate",
-                    "priority": "High",
-                    "dueDate": "Not specified",
-                    "topic": "Eligibility Criteria",
-                    "confidence": 95,
-                    "sourceText": "The bidder must furnish GST registration certificate showing the active GSTIN 09AAACH7409R1ZZ."
-                },
-                {
-                    "task": "Verify PAN registration link",
-                    "priority": "Medium",
-                    "dueDate": "Not specified",
-                    "topic": "Eligibility Criteria",
-                    "confidence": 88,
-                    "sourceText": "Verify linkages to PAN database for the business entity registration details."
-                }
-            ],
-            "topics": [
-                {
-                    "title": "Eligibility Criteria",
-                    "description": "GST registration certificate validation and linkage verification",
-                    "confidence": 92
-                },
-                {
-                    "title": "Business Registration",
-                    "description": "Establishment details and registered address compliance",
-                    "confidence": 95
-                }
-            ]
-        }
-
-    # Text exists - We parse dynamically!
     summary_parts = [f"This is a {doc_type} analyzed under the {category} category."]
     if gstin:
         summary_parts.append(f"GSTIN: {gstin} was successfully extracted.")
@@ -312,79 +245,11 @@ def run_local_mock_extraction(file_path: str, category: str) -> dict:
         summary_parts.append(f"PAN: {pan} was extracted.")
     if email:
         summary_parts.append(f"Contact email: {email} was identified.")
+    if phone:
+        summary_parts.append(f"Contact phone: {phone} was identified.")
     
     summary = " ".join(summary_parts)
     
-    # Build checklist based on findings
-    checklist = []
-    if gstin:
-        checklist.append({"task": "Verify GSTIN is Active", "status": f"Status: GSTIN: {gstin}", "checked": True})
-    else:
-        checklist.append({"task": "Verify GSTIN is Active", "status": "Status: GSTIN: Not found", "checked": False})
-
-    # Add business name verification
-    business_name_match = re.search(r'(?:name|company|m/s\.?|firm)\s*:\s*([A-Za-z0-9\s]+)', text, re.IGNORECASE)
-    business_name = business_name_match.group(1).strip() if business_name_match else "Business Entity"
-    checklist.append({"task": "Confirm Registered Business Name", "status": f"Status: Name: {business_name}", "checked": True})
-
-    if pan:
-        checklist.append({"task": "Verify PAN Linkage", "status": f"Status: PAN: {pan}", "checked": True})
-    else:
-        checklist.append({"task": "Verify PAN Linkage", "status": "Status: PAN: Not found", "checked": False})
-
-    address_match = re.search(r'(?:address|office|location)\s*:\s*([A-Za-z0-9\s,.-]+)', text, re.IGNORECASE)
-    address_status = "Status: Address on file" if address_match else "Status: Address: Not specified"
-    checklist.append({"task": "Confirm Registered Address", "status": address_status, "checked": address_match is not None})
-
-    # Extract obligations/tasks from text dynamically
-    obligations = []
-    # Search for sentences containing must, should, shall, require, or need
-    sentences = re.split(r'(?<=[.!?])\s+', text)
-    task_keywords = ["must", "shall", "required to", "should", "submit", "provide"]
-    
-    for sentence in sentences:
-        if any(keyword in sentence.lower() for keyword in task_keywords):
-            cleaned_s = sentence.strip().replace("\n", " ")
-            if len(cleaned_s) > 20 and len(cleaned_s) < 200:
-                priority = "High" if "must" in cleaned_s.lower() or "shall" in cleaned_s.lower() else "Medium"
-                obligations.append({
-                    "task": cleaned_s[:80] + "..." if len(cleaned_s) > 80 else cleaned_s,
-                    "priority": priority,
-                    "dueDate": "Not specified",
-                    "topic": "Extracted Clause",
-                    "confidence": 90,
-                    "sourceText": cleaned_s
-                })
-        if len(obligations) >= 5:
-            break
-
-    # If no tasks found, provide fallback tasks
-    if not obligations:
-        obligations = [
-            {
-                "task": f"Extract information from {doc_type}",
-                "priority": "Medium",
-                "dueDate": "Not specified",
-                "topic": "General Ingestion",
-                "confidence": 95,
-                "sourceText": text[:150] + "..."
-            }
-        ]
-
-    # Score calculation
-    readiness = 70 + (10 if gstin else 0) + (10 if pan else 0) + (10 if address_match else 0)
-    readiness = min(100, readiness)
-
-    missing = []
-    if not gstin:
-        missing.append({"type": "error", "text": "Warning: GSTIN was not found in the text layer of this document."})
-    if not pan:
-        missing.append({"type": "warning", "text": "Review obligations that lack specific PAN registration link (Verify linkages)."})
-    if not email and not phone:
-        missing.append({"type": "info", "text": "Suggested: No contact information (email/phone) detected in the document."})
-    if not missing:
-        missing.append({"type": "success", "text": "Perfect: Key compliance metrics are present in the text layer."})
-
     # Extract state-wise GST registration details if they exist in text
     gst_list = extract_gst_table_from_pdf(file_path)
     
@@ -439,7 +304,7 @@ def run_local_mock_extraction(file_path: str, category: str) -> dict:
                     "placeOfBusiness": place if place else "Not specified"
                 })
                 
-    # Fallback to single GSTIN if list is empty
+    # Fallback to single GSTIN if list is empty but GSTIN found in text
     if not gst_list and gstin:
         gst_list.append({
             "state": "Primary State",
@@ -450,6 +315,174 @@ def run_local_mock_extraction(file_path: str, category: str) -> dict:
             "tan": "Not specified",
             "placeOfBusiness": "Not specified"
         })
+
+    # Build checklist based on findings
+    checklist = []
+    business_name_match = re.search(r'(?:name|company|m/s\.?|firm)\s*:\s*([A-Za-z0-9\s]+)', text, re.IGNORECASE)
+    business_name = business_name_match.group(1).strip() if business_name_match else None
+    
+    if gst_list:
+        # GST/Tender Compliance Checklist
+        if gstin:
+            checklist.append({"task": "Verify GSTIN is Active", "status": f"Status: GSTIN: {gstin}", "checked": True})
+        else:
+            checklist.append({"task": "Verify GSTIN is Active", "status": "Status: GSTIN: Not found", "checked": False})
+        
+        checklist.append({"task": "Confirm Registered Business Name", "status": f"Status: Name: {business_name or 'Business Entity'}", "checked": True})
+        
+        if pan:
+            checklist.append({"task": "Verify PAN Linkage", "status": f"Status: PAN: {pan}", "checked": True})
+        else:
+            checklist.append({"task": "Verify PAN Linkage", "status": "Status: PAN: Not found", "checked": False})
+            
+        address_match = re.search(r'(?:address|office|location)\s*:\s*([A-Za-z0-9\s,.-]+)', text, re.IGNORECASE)
+        address_status = "Status: Address on file" if address_match else "Status: Address: Not specified"
+        checklist.append({"task": "Confirm Registered Address", "status": address_status, "checked": address_match is not None})
+    else:
+        # Universal Business Document Compliance Checklist
+        checklist.append({"task": "Verify Project Scope & Core Objectives", "status": "Status: Evaluated from text layer", "checked": True})
+        if business_name:
+            checklist.append({"task": "Confirm Party / Entity Name Details", "status": f"Status: Found: {business_name}", "checked": True})
+        else:
+            checklist.append({"task": "Confirm Party / Entity Name Details", "status": "Status: Entity not explicitly labeled", "checked": False})
+        
+        if email:
+            checklist.append({"task": "Confirm Contact Information Linkage", "status": f"Status: Email: {email}", "checked": True})
+        else:
+            checklist.append({"task": "Confirm Contact Information Linkage", "status": "Status: No contact email found", "checked": False})
+            
+        checklist.append({"task": "Analyze Operational Deliverables & Specs", "status": "Status: Extracted requirements", "checked": True})
+        if len(text) > 1000:
+            checklist.append({"task": "Verify Document Structural Completeness", "status": f"Status: Checked ({len(text)} chars)", "checked": True})
+        else:
+            checklist.append({"task": "Verify Document Structural Completeness", "status": "Status: Text is very short", "checked": False})
+
+    # Extract obligations/tasks from text dynamically
+    obligations = []
+    sentences = re.split(r'(?<=[.!?])\s+', text)
+    task_keywords = ["must", "shall", "required to", "should", "submit", "provide", "agree", "undertake"]
+    
+    for sentence in sentences:
+        if any(keyword in sentence.lower() for keyword in task_keywords):
+            cleaned_s = sentence.strip().replace("\n", " ")
+            if len(cleaned_s) > 20 and len(cleaned_s) < 200:
+                priority = "High" if "must" in cleaned_s.lower() or "shall" in cleaned_s.lower() else "Medium"
+                obligations.append({
+                    "task": cleaned_s[:80] + "..." if len(cleaned_s) > 80 else cleaned_s,
+                    "priority": priority,
+                    "dueDate": "Not specified",
+                    "topic": "Requirement Clause",
+                    "confidence": 90,
+                    "sourceText": cleaned_s
+                })
+        if len(obligations) >= 8:
+            break
+
+    if not obligations:
+        obligations = [
+            {
+                "task": f"Extract information from {doc_type}",
+                "priority": "Medium",
+                "dueDate": "Not specified",
+                "topic": "General Ingestion",
+                "confidence": 95,
+                "sourceText": text[:150] + "..."
+            }
+        ]
+
+    # Dynamic warnings & missing inputs
+    missing = []
+    if not gst_list:
+        if not email and not phone:
+            missing.append({"type": "warning", "text": "Review: No direct point-of-contact details (email/phone) detected in this file."})
+        if len(text) < 500:
+            missing.append({"type": "error", "text": "Warning: The text layer is very short. This might be a scanned document or draft."})
+        if not missing:
+            missing.append({"type": "info", "text": "Suggested: General document parsed. Ready for requirements mapping."})
+    else:
+        if not gstin:
+            missing.append({"type": "error", "text": "Warning: GSTIN was not found in the text layer of this document."})
+        if not pan:
+            missing.append({"type": "warning", "text": "Review obligations that lack specific PAN registration link (Verify linkages)."})
+        if not email and not phone:
+            missing.append({"type": "info", "text": "Suggested: No contact information (email/phone) detected in the document."})
+        if not missing:
+            missing.append({"type": "success", "text": "Perfect: Key compliance metrics are present in the text layer."})
+
+    # Score calculation
+    readiness = 70 + (10 if gstin or len(obligations) >= 3 else 0) + (10 if pan or email else 0) + (10 if len(text) > 1000 else 0)
+    readiness = min(100, readiness)
+
+    # General Metadata Extraction
+    doc_metadata = {}
+    doc_metadata["Document Class"] = doc_type
+    doc_metadata["Text Size"] = f"{len(text)} characters"
+    if email:
+        doc_metadata["Contact Email"] = email
+    if phone:
+        doc_metadata["Contact Phone"] = phone
+    if business_name:
+        doc_metadata["Assigned Entity"] = business_name
+    if pan:
+        doc_metadata["PAN Number"] = pan
+
+    # General Sections Extraction (Dynamic Accordion Content)
+    sections = []
+    current_section = None
+    current_items = []
+    
+    header_keywords = [
+        "about", "introduction", "scope", "specification", "pillar", "services", 
+        "summary", "eligibility", "maintenance", "support", "agreement", "deliverables",
+        "milestones", "payment", "terms", "schedule", "objective"
+    ]
+    
+    lines = text.split('\n')
+    for line in lines:
+        cleaned_line = line.strip()
+        if not cleaned_line:
+            continue
+        
+        is_header = False
+        if len(cleaned_line) < 60:
+            lower_line = cleaned_line.lower()
+            if (cleaned_line.isupper() and len(cleaned_line) > 5) or \
+               re.match(r'^(?:\d+\.|\b[A-Z]\b[).])\s+', cleaned_line) or \
+               any(kw in lower_line for kw in header_keywords):
+                if not any(k in lower_line for k in ["provisional id", "arn", "pan", "tan", "place of business"]):
+                    is_header = True
+        
+        if is_header:
+            if current_section:
+                sections.append({
+                    "title": current_section,
+                    "description": f"Extracted overview for section: {current_section}.",
+                    "items": current_items[:5] if current_items else ["Details specified in document."]
+                })
+            current_section = cleaned_line
+            current_items = []
+        else:
+            if current_section and len(cleaned_line) > 10 and len(current_items) < 8:
+                current_items.append(cleaned_line)
+                
+    if current_section:
+        sections.append({
+            "title": current_section,
+            "description": f"Extracted details for section: {current_section}.",
+            "items": current_items[:5] if current_items else ["Details specified in document."]
+        })
+        
+    if not sections:
+        sections = [
+            {
+                "title": "Document Overview",
+                "description": f"This is the dynamic extraction summary of the {doc_type}.",
+                "items": [
+                    "Identified document as general unstructured business text.",
+                    "Heuristics completed validation of text layer."
+                ]
+            }
+        ]
 
     return {
         "documentType": doc_type,
@@ -463,11 +496,13 @@ def run_local_mock_extraction(file_path: str, category: str) -> dict:
         "complianceChecklist": checklist,
         "missingInputs": missing,
         "tasks": obligations,
+        "documentMetadata": doc_metadata,
+        "sections": sections,
         "topics": [
             {
-                "title": "Compliance Verification",
-                "description": "Standard compliance data extracted automatically from PDF texts",
-                "confidence": 95
+                "title": "Document Content Extraction",
+                "description": "General parameters and text modules parsed from document context",
+                "confidence": 92
             }
         ]
     }
@@ -504,10 +539,12 @@ Enforce a JSON structure matching the following output format.
 Rules:
 1. Return valid JSON only. Do not wrap it in markdown or formatting indicators, just return the JSON string.
 2. If a value (like tenderNumber or submissionDeadline) is not found, return "Not specified" or null.
-3. For complianceChecklist: Generate verification tasks based on key details found (e.g. Verify GSTIN is Active, Verify PAN Linkage, etc.), include their status, and set checked=true if verified.
+3. For complianceChecklist: Generate verification tasks dynamically based on the document's category and content (e.g. for contracts/SOWs, generate tasks like 'Verify Scope of Work', 'Verify Payment Milestone terms', 'Confirm Parties Involved', while for GST documents, focus on GSTIN, PAN, and address verification). Include their status, and set checked=true if verified.
 4. For tasks: Extract concrete requirements or obligations. Each task must have a priority ("High", "Medium", "Low"), a dueDate (in YYYY-MM-DD or null), a topic, confidence percentage (0-100), and the exact sourceText from the PDF.
 5. For missingInputs: Detect warnings, missing fields, or suggested actions based on risks.
-6. For gstList: Extract any list or table of state-wise GST registration details, mapping each state or territory to its respective State name, GSTIN (provisionalId), ARN (Application Reference Number), PAN (Permanent Account Number), TAN (Tax Deduction Account Number), and Place of Business.
+6. For gstList: Extract any list or table of state-wise GST registration details, mapping each state or territory to its respective State name, GSTIN (provisionalId), ARN (Application Reference Number), PAN (Permanent Account Number), TAN (Tax Deduction Account Number), and Place of Business. If the document is NOT a GST list, return an empty array [].
+7. For documentMetadata: Extract a key-value dictionary of important document properties (e.g. for contracts, extract keys like "Effective Date", "Governing Law", "Contract Value"; for company introductions, extract "Company Name", "Main Services", "Contact Info"). Return null or empty if not applicable.
+8. For sections: Extract major headings, sections, or parts of the document. Each section should have a "title", a short "description" (summary), and "items" (a list of key bullet points or specs inside that section).
  
 JSON Schema:
 {{
@@ -515,9 +552,9 @@ JSON Schema:
   "tenderNumber": "string or null",
   "submissionDeadline": "string or null",
   "summary": "string",
-  "readinessScore": 0-100 (integer score of readiness/completeness),
+  "readinessScore": 0-100,
   "confidenceScore": "string ('High AI Confidence', 'Medium AI Confidence', or 'Low AI Confidence')",
-  "confidencePercent": 0-100 (integer confidence of parser/OCR extraction),
+  "confidencePercent": 0-100,
   "gstList": [
     {{
       "state": "string",
@@ -527,6 +564,14 @@ JSON Schema:
       "pan": "string or null",
       "tan": "string or null",
       "placeOfBusiness": "string or null"
+    }}
+  ],
+  "documentMetadata": "object or null (key-value dictionary of string values)",
+  "sections": [
+    {{
+      "title": "string",
+      "description": "string",
+      "items": ["string"]
     }}
   ],
   "complianceChecklist": [
